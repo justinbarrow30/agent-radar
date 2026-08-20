@@ -1,0 +1,11 @@
+{
+  "_comment": "Customer governance policy. Anything NOT listed as approved is flagged as Shadow AI. Anything listed as blocked is flagged as a Policy Violation. Identities/workloads can be marked as sanctioned AI workloads. Edit this per customer — it encodes what they've actually approved.",
+  "approved_providers": ["OpenAI", "Anthropic", "Azure OpenAI", "AWS Bedrock"],
+  "blocked_providers": ["DeepSeek"],
+  "sanctioned_workloads": ["svc-ai-platform", "svc-support-bot"],
+  "sensitive_sources": {
+    "_comment": "Source hosts/users/subnets whose AI egress is extra-sensitive (e.g. prod, finance, source-code hosts). Matched as a substring of src_host, src_user, or src_ip prefix.",
+    "patterns": ["prod-", "finance-", "ci-runner", "10.0.5."]
+  },
+  "data_exfil_threshold_bytes": 5000000
+}

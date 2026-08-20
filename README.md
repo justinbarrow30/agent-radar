@@ -1,0 +1,107 @@
+# AgentRadar
+
+**Log-first AI activity discovery.** Find every AI agent, LLM call, and shadow-AI usage in your environment from logs you *already have* — no inline proxy, no agents to install, no TLS decryption. Attribute it to workloads and identities, flag shadow/blocked AI and sensitive-source usage, and produce a CISO-ready **AI Activity Discovery Report**.
+
+This is the visibility-first wedge: *you can't govern what you can't see.* It's designed to be sold as a **paid AI activity assessment** ("in 14–30 days, using your existing logs, we'll show you every AI provider your environment contacted, who called it, what's shadow, and what to fix") — and to expand later into control (policy, approval, runtime enforcement).
+
+## What it does
+
+1. **Ingests** egress telemetry you already collect — proxy/SWG exports, Squid access logs, DNS query logs, or a normalized CSV/JSONL. Auto-detects format.
+2. **Detects** AI activity by matching destinations against a signature database of AI providers (LLM APIs, gateways, model hosts, vector DBs, MCP tool servers, agent-observability backends, consumer AI web apps).
+3. **Applies your policy** — approved vs **shadow** vs **blocked** providers, sanctioned workloads, sensitive sources, and data-egress thresholds.
+4. **Attributes** activity to workloads/identities (joined on source IP, enriched with user/host).
+5. **Reports** — a markdown assessment report + machine-readable JSON, with an environment AI-risk score.
+
+No packet content is decrypted. Detection is destination/metadata-based.
+
+## Quick start
+
+Requires Node.js 20+.
+
+```bash
+cd agent-radar
+npm install
+npm run gen-samples                 # writes synthetic logs into ./samples
+npm run radar -- scan samples/      # scans them, writes a report to ./outputs
+```
+
+Open the generated `outputs/<timestamp>-scan/ai-activity-report.md`.
+
+## Usage
+
+```bash
+# Scan a directory or specific files (format auto-detected):
+npm run radar -- scan samples/
+npm run radar -- scan /path/to/proxy-export.csv /path/to/dns.log
+
+# Force a format:
+npm run radar -- scan logs/ --format squid
+
+# Use a custom signature DB or policy:
+npm run radar -- scan logs/ --providers data/ai-providers.json --policy data/policy.json
+
+# Custom output dir:
+npm run radar -- scan logs/ --out outputs/acme-week1
+```
+
+Supported `--format` values: `auto` (default), `csv`, `jsonl`, `squid`, `dns`.
+
+### Normalized CSV input
+
+The simplest input — export this from your SIEM/proxy:
+
+```
+timestamp,src_ip,src_user,src_host,dest_host,dest_ip,bytes_out,bytes_in
+2026-06-26T09:01:00Z,10.0.1.34,jdoe,eng-laptop,api.openai.com,104.18.1.1,2200,8100
+```
+
+Only `dest_host` and one source field are strictly required; the rest improve attribution and risk scoring.
+
+## Configuration
+
+- **`data/ai-providers.json`** — the detection knowledge base. Each signature matches a destination hostname (suffix/substring) and labels the `provider`, `category`, and a base `risk` weight. **This file is the product's core IP — extend it as new AI providers and tools appear.**
+- **`data/policy.json`** — the customer's governance policy:
+  - `approved_providers` — anything not listed is flagged **Shadow AI**.
+  - `blocked_providers` — flagged as **Policy Violation**.
+  - `sanctioned_workloads` — identities/hosts that are approved AI workloads.
+  - `sensitive_sources.patterns` — substrings (prod-, finance-, ci-runner, subnet prefixes) marking high-sensitivity sources.
+  - `data_exfil_threshold_bytes` — outbound size above which a single AI call is flagged as a potential data-egress.
+
+## Output
+
+Each scan writes a timestamped folder under `outputs/`:
+
+- `ai-activity-report.md` — the assessment deliverable: executive summary, AI-provider inventory, shadow/unapproved AI, top workloads using AI, top risk findings, and remediation recommendations.
+- `report.json` — the same data, machine-readable (totals, provider profiles, source profiles, top findings, risk score).
+
+## How detection works (and its limits)
+
+AgentRadar reads **metadata only** — destination hostnames, source, byte counts. It does **not** decrypt TLS. It detects:
+
+- Direct LLM API calls (strongest signal of an AI agent/app).
+- LLM gateways/routers (which obscure the underlying model).
+- MCP tool-server calls and agent-observability backends (strong signals of *action-taking agents in production*).
+- Consumer AI web apps (a shadow-AI / data-leak path).
+
+**Limits (be honest with customers):** destination-based detection can't see AI usage that never crosses the monitored network (e.g. agents living entirely inside a SaaS vendor's cloud), and it identifies *destinations*, not prompt content. Richer attribution improves when you feed it identity (IdP), API-gateway, and cloud-egress logs alongside proxy/DNS. Absence of a finding is not proof of absence.
+
+## Project layout
+
+```
+data/      ai-providers.json (signatures) + policy.json (governance)
+samples/   synthetic logs (generated by `npm run gen-samples`)
+src/
+  ingest/  multi-format log parsers + auto-detect
+  detect/  signature matching + policy + risk scoring
+  analyze/ aggregation into provider/source profiles + env risk
+  report/  markdown + JSON report generation
+  cli.ts   command-line interface
+outputs/   timestamped scan results (gitignored)
+```
+
+## Roadmap (the expansion path)
+
+1. **More telemetry sources** — IdP/SSO logs, API-gateway logs, cloud egress (VPC flow / CloudTrail), endpoint/eBPF for stronger attribution.
+2. **Continuous scanning** — scheduled scans + drift tracking instead of one-shot assessments.
+3. **Detection enrichment** — TLS fingerprints (JA3/JA4), timing/behavioral patterns, agent-to-agent flows.
+4. **Control** — once customers can *see* their AI, expand into policy/approval/runtime enforcement (the "Agent Action Gateway"). Visibility lands the account; control is the durable, defensible core.

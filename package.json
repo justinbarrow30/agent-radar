@@ -1,0 +1,19 @@
+{
+  "name": "agent-radar",
+  "version": "0.1.0",
+  "description": "AgentRadar — log-first AI activity discovery. Find every AI agent and LLM call in your environment from logs you already have, attribute it, and flag shadow AI.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "radar": "tsx src/cli.ts",
+    "gen-samples": "tsx src/cli.ts gen-samples",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

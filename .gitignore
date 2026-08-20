@@ -1,0 +1,15 @@
+node_modules/
+dist/
+outputs/*
+!outputs/.gitkeep
+*.log
+!samples/*.log
+
+# --- secrets & deps (added during cloud backup) ---
+.env
+*.env
+.env.*
+!.env.example
+node_modules/
+.venv/
+__pycache__/
